@@ -34,22 +34,23 @@
       <section class="login-card teacher-login">
         <div class="login-icon">✎</div>
         <h3>Pancy ✿ Teacher</h3>
-        <p>مساحة خاصة بالمعلمة لإدارة المنصة.</p>
+        <p>دخول تجريبي للمعلمة لتجربة لوحة التحكم فقط.</p>
         <form id="teacherLogin" class="login-form">
           <label for="teacherCode">رمز المعلمة</label>
-          <input id="teacherCode" type="password" autocomplete="current-password" placeholder="أدخلي الرمز السري" required>
+          <input id="teacherCode" type="password" autocomplete="current-password" placeholder="أدخلي رمز التجربة" required>
           <button class="teacher-button" type="submit">دخول المعلمة</button>
         </form>
         <p id="teacherNotice" class="login-notice" role="status"></p>
       </section>
     </div>
   </div>
-  <p class="small-note security-note">خصوصية كل حساب مهمة. لن تُفعّل عملية الدخول الحقيقية قبل إعداد التحقق الآمن وحماية البيانات.</p>
+  <p class="small-note security-note">رمز المعلمة هنا للتجربة فقط، وليس حماية حقيقية. لا تضيفي بيانات طلاب حقيقية قبل تفعيل الحسابات الآمنة.</p>
 </main>
 <script>
 const studentForm=document.getElementById('studentLogin');
 const teacherForm=document.getElementById('teacherLogin');
 studentForm.addEventListener('submit',e=>{e.preventDefault();document.getElementById('studentNotice').textContent='شاشة الدخول جاهزة تصميميًا. لم يتم تفعيل التحقق من الحسابات بعد.';});
-teacherForm.addEventListener('submit',e=>{e.preventDefault();document.getElementById('teacherNotice').textContent='دخول المعلمة محمي في التصميم، لكن التحقق الآمن لم يُفعّل بعد.';});
+const DEMO_TEACHER_CODE='PANCY-DEMO';
+teacherForm.addEventListener('submit',e=>{e.preventDefault();const notice=document.getElementById('teacherNotice');if(document.getElementById('teacherCode').value===DEMO_TEACHER_CODE){sessionStorage.setItem('pancy_teacher_demo','1');window.location.href='teacher.html';}else{notice.textContent='الرمز غير صحيح. تحققي من الرمز وحاولي مرة أخرى.';}});
 </script>
 </body></html>
