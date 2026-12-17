@@ -31,17 +31,55 @@ let data = loadData();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch{alert('مساحة التخزين في هذا المتصفح ممتلئة. صدّر نسخة احتياطية قبل متابعة الاستخدام.');return false}}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function uid(prefix='id'){return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`}
+let speechRequestId = 0;
+function speakSentence(text,rate=1){
+  // Dedicated sentence playback: set the selected voice before rate because
+  // iOS Safari can reset utterance settings when the voice is assigned.
+  if(!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)){alert('ميزة النطق غير متاحة في هذا المتصفح.');return}
+  const phrase=String(text||'').trim(); if(!phrase)return;
+  const synth=window.speechSynthesis;
+  const requestId=++speechRequestId;
+  const normalizedRate=Math.max(0.5,Math.min(1.5,Number(rate)||1));
+  synth.cancel();
+  const launch=()=>{
+    if(requestId!==speechRequestId)return;
+    const u=new SpeechSynthesisUtterance(phrase);
+    u.lang='en-US';
+    const voices=synth.getVoices();
+    const voice=voices.find(v=>/^en-US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
+    if(voice)u.voice=voice;
+    u.pitch=1;
+    u.rate=normalizedRate;
+    synth.speak(u);
+    // iOS Safari may leave the speech queue paused after cancel().
+    if(synth.paused)synth.resume();
+  };
+  window.setTimeout(launch,180);
+}
+
 function speak(text,rate=1){
   if(!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)){alert('ميزة النطق غير متاحة في هذا المتصفح.');return}
   const phrase=String(text||'').trim(); if(!phrase)return;
-  window.speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(phrase); u.lang='en-US';
-  u.rate=Math.max(.45,Math.min(1.6,Number(rate)||1)); u.pitch=1;
-  const voices=window.speechSynthesis.getVoices();
-  const voice=voices.find(v=>/^en-US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
-  if(voice)u.voice=voice;
-  window.speechSynthesis.speak(u);
+  const synth=window.speechSynthesis;
+  const requestId=++speechRequestId;
+  // iOS Safari may ignore a new utterance immediately after cancel(); defer it briefly.
+  synth.cancel();
+  const normalizedRate=Math.max(0.5,Math.min(1.5,Number(rate)||1));
+  const launch=()=>{
+    if(requestId!==speechRequestId)return;
+    const u=new SpeechSynthesisUtterance(phrase);
+    u.lang='en-US';
+    u.rate=normalizedRate;
+    u.pitch=1;
+    const voices=synth.getVoices();
+    const voice=voices.find(v=>/^en-US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
+    if(voice)u.voice=voice;
+    synth.speak(u);
+  };
+  // Wait for Safari's speech queue to settle after cancellation.
+  window.setTimeout(launch,120);
 }
+
 function initTheme(){const t=localStorage.getItem(THEME_KEY)||'sage';document.documentElement.dataset.theme=t;$('#themeToggle')?.addEventListener('click',()=>{const n=document.documentElement.dataset.theme==='sage'?'lavender':'sage';document.documentElement.dataset.theme=n;localStorage.setItem(THEME_KEY,n)})}
 function showView(v){$$('.view').forEach(x=>x.classList.add('hidden'));$('#view-'+v)?.classList.remove('hidden');$$('.tab').forEach(x=>x.classList.toggle('active',x.dataset.view===v));if(v==='results')renderResults();if(v==='myresults')renderStudentResults()}
 function initTabs(){$$('.tab').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));$$('[data-go]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.go)))}
@@ -54,10 +92,10 @@ function initStudent(){if(!$('#wordList'))return;
   renderWords();initFlash();initQuiz();initLetters();initSpeechControls();renderStudentResults();
 }
 function renderWords(){const q=($('#wordSearch')?.value||'').trim().toLowerCase();const items=data.lessons.filter(x=>(`${x.word} ${x.meaning} ${x.title} ${x.example||''}`).toLowerCase().includes(q));$('#wordList').innerHTML=items.map(x=>`<article class="word-card"><small class="eyebrow">${esc(x.title)}</small><h3>${esc(x.word)}</h3><p class="meaning">${esc(x.meaning)}</p>${x.example?`<p class="example-line"><b>${esc(x.example)}</b><br>${esc(x.exampleMeaning||'')}</p>`:''}<div class="word-audio-controls"><button data-say-word="${esc(x.word)}">🔊 استمع للمفردة</button>${x.example?`<button data-say-sentence="${esc(x.id)}">🗣️ استمع للجملة</button>`:''}</div></article>`).join('')||'<p>لا توجد مفردات مطابقة حتى الآن.</p>';
-  $$('[data-say-word]').forEach(b=>b.onclick=()=>speak(b.dataset.sayWord,selectedWordRate()));$$('[data-say-sentence]').forEach(b=>b.onclick=()=>{const item=data.lessons.find(x=>x.id===b.dataset.saySentence);if(item?.example)speak(item.example,selectedWordRate())});}
+  $$('[data-say-word]').forEach(b=>b.onclick=()=>speak(b.dataset.sayWord,selectedWordRate()));$$('[data-say-sentence]').forEach(b=>b.onclick=()=>{const item=data.lessons.find(x=>x.id===b.dataset.saySentence);if(item?.example)speakSentence(item.example,selectedWordRate())});}
 function selectedWordRate(){return Number($('#wordSpeechRate')?.value||1)}
 function selectedRate(){return Number($('#speechRate')?.value||.9)}
-function initSpeechControls(){$('#speechRate')?.addEventListener('change',()=>{const t=$('#speechRateLabel');if(t)t.textContent=$('#speechRate').selectedOptions[0].textContent})}
+function initSpeechControls(){['#speechRate','#wordSpeechRate'].forEach(sel=>{const el=$(sel);if(!el)return;const update=()=>{const label=$(sel==='#speechRate'?'#speechRateLabel':'#wordSpeechRateLabel');if(label)label.textContent=el.selectedOptions[0]?.textContent||''};el.addEventListener('change',update);update()})}
 let cardIndex=0,cardShown=false;
 function dueCards(){const now=Date.now();return data.lessons.filter(w=>!data.reviews[w.id]||!data.reviews[w.id].dueAt||data.reviews[w.id].dueAt<=now)}
 function initFlash(){
