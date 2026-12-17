@@ -60,10 +60,54 @@ function selectedRate(){return Number($('#speechRate')?.value||.9)}
 function initSpeechControls(){$('#speechRate')?.addEventListener('change',()=>{const t=$('#speechRateLabel');if(t)t.textContent=$('#speechRate').selectedOptions[0].textContent})}
 let cardIndex=0,cardShown=false;
 function dueCards(){const now=Date.now();return data.lessons.filter(w=>!data.reviews[w.id]||!data.reviews[w.id].dueAt||data.reviews[w.id].dueAt<=now)}
-function initFlash(){if(!$('#flashWord'))return;let queue=dueCards();function paint(){if(!queue.length){$('#flashWord').textContent='أحسنت!';$('#flashMeaning').textContent='راجعت جميع البطاقات المتاحة حاليًا.';$('#flashMeaning').classList.remove('hidden');$('#cardCounter').textContent='اكتملت المراجعة';return}const x=queue[cardIndex%queue.length];$('#flashWord').textContent=x.word;$('#flashMeaning').textContent=x.meaning;$('#flashExample').textContent=x.example||'';$('#flashMeaning').classList.toggle('hidden',!cardShown);$('#flashExample').classList.toggle('hidden',!cardShown);$('#flipCard').textContent=cardShown?'إخفاء المعنى':'إظهار المعنى';$('#cardCounter').textContent=`بطاقة ${cardIndex+1} من ${queue.length}`}
-  const flip=()=>{if(!queue.length)return;cardShown=!cardShown;paint()};$('#flipCard').onclick=flip;$('#flashcard').onclick=e=>{if(e.target.tagName!=='BUTTON')flip()};
-  $('#nextCard').onclick=()=>{if(!queue.length)return;cardIndex=(cardIndex+1)%queue.length;cardShown=false;paint()};$('#prevCard').onclick=()=>{if(!queue.length)return;cardIndex=(cardIndex+queue.length-1)%queue.length;cardShown=false;paint()};
-  $$('[data-level]').forEach(b=>b.onclick=()=>{if(!queue.length)return;const x=queue[cardIndex%queue.length];const intervals={again:0,hard:1,good:3,easy:7};const studentName=localStorage.getItem('pancy_name')||'طالب/ة';const attempt={id:uid('review'),name:studentName,wordId:x.id,word:x.word,level:b.dataset.level,date:new Date().toLocaleDateString('ar-SA'),createdAt:Date.now()};data.reviewAttempts=data.reviewAttempts||[];data.reviewAttempts.push(attempt);const prior=data.reviews[x.id]||{};data.reviews[x.id]={...prior,level:b.dataset.level,seenAt:Date.now(),dueAt:Date.now()+intervals[b.dataset.level]*86400000,attempts:(prior.attempts||0)+1,lastName:studentName};save();const labels={again:'سنراجعها مرة أخرى قريبًا',hard:'سنراجعها غدًا',good:'موعد مراجعتها بعد 3 أيام',easy:'موعد مراجعتها بعد أسبوع'};$('#reviewFeedback').textContent=labels[b.dataset.level]+' · يمكنك الرجوع بالسابق وتغيير تقييمك.';cardIndex=(cardIndex+1)%queue.length;cardShown=false;paint()});paint();}
+function initFlash(){
+  if(!$('#flashWord'))return;
+  // Keep a usable session deck even when every card has a future review date,
+  // so learners can revisit cards manually after finishing the due queue.
+  let queue=dueCards();
+  if(!queue.length) queue=data.lessons.slice();
+  cardIndex=0; cardShown=false;
+  function paint(){
+    if(!queue.length){
+      $('#flashWord').textContent='لا توجد مفردات بعد';
+      $('#flashMeaning').textContent='ستظهر البطاقات هنا عندما تضيف المعلمة مفردات.';
+      $('#flashMeaning').classList.remove('hidden');
+      $('#flashExample').classList.add('hidden');
+      $('#cardCounter').textContent='لا توجد بطاقات';
+      $('#prevCard').disabled=true; $('#nextCard').disabled=true;
+      return;
+    }
+    const x=queue[cardIndex];
+    $('#flashWord').textContent=x.word;
+    $('#flashMeaning').textContent=x.meaning;
+    $('#flashExample').textContent=x.example||'';
+    $('#flashMeaning').classList.toggle('hidden',!cardShown);
+    $('#flashExample').classList.toggle('hidden',!cardShown||!x.example);
+    $('#flipCard').textContent=cardShown?'إخفاء المعنى':'إظهار المعنى';
+    $('#cardCounter').textContent=`بطاقة ${cardIndex+1} من ${queue.length}`;
+    $('#prevCard').disabled=false; $('#nextCard').disabled=false;
+  }
+  const flip=()=>{if(!queue.length)return;cardShown=!cardShown;paint()};
+  $('#flipCard').onclick=flip;
+  $('#flashcard').onclick=e=>{if(e.target.tagName!=='BUTTON')flip()};
+  $('#nextCard').onclick=()=>{if(!queue.length)return;cardIndex=(cardIndex+1)%queue.length;cardShown=false;paint()};
+  $('#prevCard').onclick=()=>{if(!queue.length)return;cardIndex=(cardIndex-1+queue.length)%queue.length;cardShown=false;paint()};
+  $$('[data-level]').forEach(b=>b.onclick=()=>{
+    if(!queue.length)return;
+    const x=queue[cardIndex];
+    const intervals={again:0,hard:1,good:3,easy:7};
+    const studentName=localStorage.getItem('pancy_name')||'طالب/ة';
+    const attempt={id:uid('review'),name:studentName,wordId:x.id,word:x.word,level:b.dataset.level,date:new Date().toLocaleDateString('ar-SA'),createdAt:Date.now()};
+    data.reviewAttempts=data.reviewAttempts||[];data.reviewAttempts.push(attempt);
+    const prior=data.reviews[x.id]||{};
+    data.reviews[x.id]={...prior,level:b.dataset.level,seenAt:Date.now(),dueAt:Date.now()+intervals[b.dataset.level]*86400000,attempts:(prior.attempts||0)+1,lastName:studentName};
+    save();
+    const labels={again:'سنراجعها مرة أخرى قريبًا',hard:'سنراجعها غدًا',good:'موعد مراجعتها بعد 3 أيام',easy:'موعد مراجعتها بعد أسبوع'};
+    $('#reviewFeedback').textContent=labels[b.dataset.level]+' · يمكنك استخدام «السابق» للعودة وتغيير التقييم، وستُحفظ كل محاولة.';
+    cardIndex=(cardIndex+1)%queue.length;cardShown=false;paint();
+  });
+  paint();
+}
 const defaultQuestions=[{type:'meaning',q:'ما معنى curious؟',answer:'فضولي',choices:['فضولي','متعب','سريع','هادئ']},{type:'meaning',q:'اختر معنى improve',answer:'يطوّر / يتحسّن',choices:['ينسى','يطوّر / يتحسّن','يصل','يشرح']},{type:'meaning',q:'ما معنى by the way؟',answer:'بالمناسبة',choices:['على الفور','على أي حال','بالمناسبة','كل يوم']}];
 let quizQuestions=[],qi=0,score=0,answered=false;
 function buildQuestions(mode){const words=data.lessons;if(!words.length)return[];if(mode==='spelling')return words.map(w=>({type:'spelling',word:w.word,answer:w.word,prompt:`أكمل حروف العلة: ${w.word.replace(/[aeiou]/gi,'_')}`}));if(mode==='fill')return words.filter(w=>w.example).map(w=>({type:'fill',word:w.word,answer:w.word,prompt:w.example.replace(new RegExp(w.word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),'_____')}));return words.map((w,i)=>{const distractors=words.filter(x=>x.id!==w.id).map(x=>x.meaning);const choices=[w.meaning,...distractors].slice(0,4);while(choices.length<4)choices.push(['ممتاز','سريع','هادئ','مفيد'][choices.length]);return{type:'meaning',word:w.word,prompt:`ما معنى ${w.word}؟`,answer:w.meaning,choices:choices.sort(()=>Math.random()-.5)}})}
@@ -76,7 +120,7 @@ function initQuiz(){if(!$('#questionText'))return;const modeEl=$('#quizMode');fu
   $('#nextQuestion').onclick=()=>{if(qi<quizQuestions.length-1){qi++;paint()}else{const name=localStorage.getItem('pancy_name')||'طالب/ة';data.results.push({id:uid('result'),name,score,total:quizQuestions.length,approved:false,teacherNote:'',date:new Date().toLocaleDateString('ar-SA'),createdAt:Date.now()});save();$('#questionText').textContent='انتهت المحاولة!';$('#answers').innerHTML='';$('#quizFeedback').textContent='تم إرسال المحاولة للمراجعة. لن تظهر الدرجة هنا حتى تعتمدها المعلمة.';$('#quizProgress').textContent='اكتملت المحاولة';$('#nextQuestion').classList.add('hidden');$('#doneCount').textContent=data.results.filter(r=>r.name===name).length;}}
   modeEl?.addEventListener('change',start);start();}
 function initLetters(){if(!$('#letterGrid'))return;
-  const names={A:'ay',B:'bee',C:'see',D:'dee',E:'ee',F:'eff',G:'jee',H:'aitch',I:'eye',J:'jay',K:'kay',L:'ell',M:'em',N:'en',O:'oh',P:'pee',Q:'cue',R:'ar',S:'ess',T:'tee',U:'you',V:'vee',W:'double you',X:'ex',Y:'why',Z:'zee'};
+  const names={A:'the letter A',B:'bee',C:'see',D:'dee',E:'ee',F:'eff',G:'the letter G',H:'aitch',I:'eye',J:'jay',K:'kay',L:'ell',M:'em',N:'en',O:'oh',P:'pee',Q:'cue',R:'ar',S:'ess',T:'tee',U:'you',V:'vee',W:'double you',X:'ex',Y:'why',Z:'zee'};
   const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');$('#letterGrid').innerHTML=letters.map(l=>`<button data-letter="${l}" aria-label="استمع إلى اسم الحرف ${l}">${l}</button>`).join('');
   $$('[data-letter]').forEach(b=>b.onclick=()=>speak(names[b.dataset.letter]||b.dataset.letter.toLowerCase(),selectedRate()));
   const sounds={chair:'chuh, as in chair',ship:'shh, as in ship',think:'th, as in think',phone:'f, as in phone',moon:'oo, as in moon'};
