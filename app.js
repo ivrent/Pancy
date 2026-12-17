@@ -32,14 +32,13 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(data));return true}c
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function uid(prefix='id'){return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`}
 let speechRequestId = 0;
-function speakSentence(text,rate=1){
+function speakSentence(text){
   // Dedicated sentence playback: set the selected voice before rate because
   // iOS Safari can reset utterance settings when the voice is assigned.
   if(!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)){alert('ميزة النطق غير متاحة في هذا المتصفح.');return}
   const phrase=String(text||'').trim(); if(!phrase)return;
   const synth=window.speechSynthesis;
   const requestId=++speechRequestId;
-  const normalizedRate=Math.max(0.5,Math.min(1.5,Number(rate)||1));
   synth.cancel();
   const launch=()=>{
     if(requestId!==speechRequestId)return;
@@ -49,7 +48,7 @@ function speakSentence(text,rate=1){
     const voice=voices.find(v=>/^en-US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
     if(voice)u.voice=voice;
     u.pitch=1;
-    u.rate=normalizedRate;
+    u.rate=1;
     synth.speak(u);
     // iOS Safari may leave the speech queue paused after cancel().
     if(synth.paused)synth.resume();
@@ -57,19 +56,18 @@ function speakSentence(text,rate=1){
   window.setTimeout(launch,180);
 }
 
-function speak(text,rate=1){
+function speak(text){
   if(!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)){alert('ميزة النطق غير متاحة في هذا المتصفح.');return}
   const phrase=String(text||'').trim(); if(!phrase)return;
   const synth=window.speechSynthesis;
   const requestId=++speechRequestId;
   // iOS Safari may ignore a new utterance immediately after cancel(); defer it briefly.
   synth.cancel();
-  const normalizedRate=Math.max(0.5,Math.min(1.5,Number(rate)||1));
   const launch=()=>{
     if(requestId!==speechRequestId)return;
     const u=new SpeechSynthesisUtterance(phrase);
     u.lang='en-US';
-    u.rate=normalizedRate;
+    u.rate=1;
     u.pitch=1;
     const voices=synth.getVoices();
     const voice=voices.find(v=>/^en-US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
@@ -89,13 +87,10 @@ function initStudent(){if(!$('#wordList'))return;
   $('#saveName').onclick=()=>{const n=$('#studentName').value.trim();if(!n)return;localStorage.setItem('pancy_name',n);registerStudentName(n);$('#greeting').textContent=`أهلًا ${n}!`;$('#heroGreeting').textContent=`أهلًا ${n}!`;renderStudentResults()};
   $('#wordSearch').addEventListener('input',renderWords);
   $('#wordCount').textContent=data.lessons.length;$('#doneCount').textContent=data.results.filter(r=>r.name===(name||'طالب/ة')).length;
-  renderWords();initFlash();initQuiz();initLetters();initSpeechControls();renderStudentResults();
+  renderWords();initFlash();initQuiz();initLetters();renderStudentResults();
 }
 function renderWords(){const q=($('#wordSearch')?.value||'').trim().toLowerCase();const items=data.lessons.filter(x=>(`${x.word} ${x.meaning} ${x.title} ${x.example||''}`).toLowerCase().includes(q));$('#wordList').innerHTML=items.map(x=>`<article class="word-card"><small class="eyebrow">${esc(x.title)}</small><h3>${esc(x.word)}</h3><p class="meaning">${esc(x.meaning)}</p>${x.example?`<p class="example-line"><b>${esc(x.example)}</b><br>${esc(x.exampleMeaning||'')}</p>`:''}<div class="word-audio-controls"><button data-say-word="${esc(x.word)}">🔊 استمع للمفردة</button>${x.example?`<button data-say-sentence="${esc(x.id)}">🗣️ استمع للجملة</button>`:''}</div></article>`).join('')||'<p>لا توجد مفردات مطابقة حتى الآن.</p>';
-  $$('[data-say-word]').forEach(b=>b.onclick=()=>speak(b.dataset.sayWord,selectedWordRate()));$$('[data-say-sentence]').forEach(b=>b.onclick=()=>{const item=data.lessons.find(x=>x.id===b.dataset.saySentence);if(item?.example)speakSentence(item.example,selectedWordRate())});}
-function selectedWordRate(){return Number($('#wordSpeechRate')?.value||1)}
-function selectedRate(){return Number($('#speechRate')?.value||.9)}
-function initSpeechControls(){['#speechRate','#wordSpeechRate'].forEach(sel=>{const el=$(sel);if(!el)return;const update=()=>{const label=$(sel==='#speechRate'?'#speechRateLabel':'#wordSpeechRateLabel');if(label)label.textContent=el.selectedOptions[0]?.textContent||''};el.addEventListener('change',update);update()})}
+  $$('[data-say-word]').forEach(b=>b.onclick=()=>speak(b.dataset.sayWord));$$('[data-say-sentence]').forEach(b=>b.onclick=()=>{const item=data.lessons.find(x=>x.id===b.dataset.saySentence);if(item?.example)speakSentence(item.example)});}
 let cardIndex=0,cardShown=false;
 function dueCards(){const now=Date.now();return data.lessons.filter(w=>!data.reviews[w.id]||!data.reviews[w.id].dueAt||data.reviews[w.id].dueAt<=now)}
 function initFlash(){
@@ -160,9 +155,9 @@ function initQuiz(){if(!$('#questionText'))return;const modeEl=$('#quizMode');fu
 function initLetters(){if(!$('#letterGrid'))return;
   const names={A:'the letter A',B:'bee',C:'see',D:'dee',E:'ee',F:'eff',G:'the letter G',H:'aitch',I:'eye',J:'jay',K:'kay',L:'ell',M:'em',N:'en',O:'oh',P:'pee',Q:'cue',R:'ar',S:'ess',T:'tee',U:'you',V:'vee',W:'double you',X:'ex',Y:'why',Z:'zee'};
   const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');$('#letterGrid').innerHTML=letters.map(l=>`<button data-letter="${l}" aria-label="استمع إلى اسم الحرف ${l}">${l}</button>`).join('');
-  $$('[data-letter]').forEach(b=>b.onclick=()=>speak(names[b.dataset.letter]||b.dataset.letter.toLowerCase(),selectedRate()));
+  $$('[data-letter]').forEach(b=>b.onclick=()=>speak(names[b.dataset.letter]||b.dataset.letter.toLowerCase()));
   const sounds={chair:'chuh, as in chair',ship:'shh, as in ship',think:'th, as in think',phone:'f, as in phone',moon:'oo, as in moon'};
-  $$('[data-combo]').forEach(b=>b.onclick=()=>speak(sounds[b.dataset.combo]||b.dataset.combo,selectedRate()));
+  $$('[data-combo]').forEach(b=>b.onclick=()=>speak(sounds[b.dataset.combo]||b.dataset.combo));
 }
 function initTeacher(){if(!$('#studentsList'))return;
   $('#lessonForm').onsubmit=e=>{e.preventDefault();const title=$('#lessonTitle').value.trim(),word=$('#lessonWord').value.trim(),meaning=$('#lessonMeaning').value.trim();if(!title||!word||!meaning)return;data.lessons.push({id:uid('word'),title,word,meaning,type:$('#lessonType')?.value||'word',example:$('#lessonExample')?.value.trim()||'',exampleMeaning:$('#lessonExampleMeaning')?.value.trim()||''});save();e.target.reset();renderTeacher()};
