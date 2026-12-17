@@ -43,3 +43,6 @@
 
 /* Word and sentence pronunciation controls */
 .word-speech-control{margin:0 0 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.word-audio-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.word-audio-controls button{border:0;border-radius:999px;padding:10px 16px;background:var(--lavender,#f0e9f5);color:inherit;font:inherit;cursor:pointer}.word-audio-controls button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+/* Clear, mobile-friendly controls for teacher feedback uploads */
+.result-item .note-label input[type="file"]{display:block;width:100%;max-width:100%;font:inherit;font-size:12px;color:var(--ink);background:#faf9fc;border:1px dashed var(--line);border-radius:10px;padding:9px}
+.result-item>img{width:100%;max-width:150px;max-height:150px;object-fit:contain;background:#faf9fc;padding:5px}
